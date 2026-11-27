@@ -1,0 +1,56 @@
+%HUML v0.2.0
+foss-united::
+  name: "FOSS United"
+  type: "non-profit"
+  state: "Karnataka"
+  city: "Bengaluru"
+  website: "https://fossunited.org"
+  description: "A non-profit foundation, founded in 2020, that fosters free and open source software in India."
+  stage: "listed"
+  evidence_url: "https://fossunited.org/stack"
+  updated: "2026-11-27"
+  stack::
+    - ::
+      software: "umami"
+    - ::
+      software: "tailwindcss"
+    - ::
+      software: "rolodex"
+    - ::
+      software: "zola"
+    - ::
+      software: "eleventy"
+    - ::
+      software: "zensical"
+    - ::
+      software: "ograph-gen"
+    - ::
+      software: "jitsi"
+    - ::
+      software: "docker"
+    - ::
+      software: "frappe"
+    - ::
+      software: "vaultwarden"
+    - ::
+      software: "erpnext"
+    - ::
+      software: "discourse"
+    - ::
+      software: "listmonk"
+    - ::
+      software: "caddy"
+    - ::
+      software: "nginx"
+    - ::
+      software: "redis"
+    - ::
+      software: "mariadb"
+    - ::
+      software: "matrix"
+    - ::
+      software: "vuejs"
+    - ::
+      software: "mattermost"
+    - ::
+      software: "python"

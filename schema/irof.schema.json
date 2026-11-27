@@ -10,11 +10,9 @@
     "adoption": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["software", "role", "status"],
+      "required": ["software"],
       "properties": {
         "software": { "$ref": "#/$defs/slug" },
-        "role": { "enum": ["self-hosted", "saas", "embedded", "contributor"] },
-        "status": { "enum": ["using", "evaluating", "retired"] },
         "evidence_url": { "$ref": "#/$defs/url" },
         "since": { "$ref": "#/$defs/text" },
         "note": { "$ref": "#/$defs/text" }
@@ -45,7 +43,7 @@
     "software": {
       "type": "object",
       "additionalProperties": false,
-      "required": ["name", "website", "license", "category", "description"],
+      "required": ["name", "website", "category", "description"],
       "properties": {
         "name": { "$ref": "#/$defs/text" },
         "website": { "$ref": "#/$defs/url" },

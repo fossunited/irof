@@ -11,6 +11,8 @@ categories::
   - "observability"
   - "cms"
   - "security"
+  - "web-framework"
+  - "language"
 org_types::
   - "company"
   - "non-profit"

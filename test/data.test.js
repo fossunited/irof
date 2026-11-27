@@ -20,7 +20,7 @@ const org = (overrides = {}) => ({
   stage: 'listed',
   evidence_url: 'https://fossunited.org/stack',
   updated: '2026-11-27',
-  stack: [{ software: 'frappe', role: 'self-hosted', status: 'using' }],
+  stack: [{ software: 'frappe' }],
   ...overrides,
 });
 
@@ -93,12 +93,9 @@ test('rejects description over 280 characters', () => {
   assert.notDeepEqual(validateOrg(org({ description: 'x'.repeat(281) })), []);
 });
 
-test('rejects role outside self-hosted|saas|embedded|contributor', () => {
-  assert.notDeepEqual(validateOrg(withStack({ role: 'fan' })), []);
-});
-
-test('rejects status outside using|evaluating|retired', () => {
-  assert.notDeepEqual(validateOrg(withStack({ status: 'dreaming' })), []);
+test('rejects status and role, data shows only what a source said', () => {
+  assert.notDeepEqual(validateOrg(withStack({ status: 'using' })), []);
+  assert.notDeepEqual(validateOrg(withStack({ role: 'self-hosted' })), []);
 });
 
 test('rejects org type outside company|non-profit|government|education|community|other', () => {
@@ -121,8 +118,8 @@ test('accepts software with SPDX license string', () => {
   assert.deepEqual(validateSoftware(software({ license: 'MIT OR Apache-2.0' })), []);
 });
 
-test('rejects software without a license', () => {
-  assert.notDeepEqual(validateSoftware(withoutKey(software(), 'license')), []);
+test('accepts software without a license', () => {
+  assert.deepEqual(validateSoftware(withoutKey(software(), 'license')), []);
 });
 
 // ---- loader ----
@@ -171,13 +168,13 @@ test('fails when a key is not a valid slug', async () => {
 });
 
 test('fails on duplicate software in one stack', async () => {
-  const twice = { software: 'frappe', role: 'saas', status: 'evaluating' };
+  const twice = { software: 'frappe' };
   const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack: [...org().stack, twice] })));
   assert.ok(errors.some((e) => /more than once/.test(e.message)));
 });
 
 test('fails on unknown software slug in a stack', async () => {
-  const stack = [{ software: 'nothing', role: 'saas', status: 'using' }];
+  const stack = [{ software: 'nothing' }];
   const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack })));
   assert.ok(errors.some((e) => /unknown software "nothing"/.test(e.message)));
 });
@@ -187,10 +184,10 @@ test('fails on unknown software slug in depends_on', async () => {
   assert.ok(errors.some((e) => /unknown software "nothing"/.test(e.message)));
 });
 
-test('fails when a listed org has no using entry', async () => {
-  const stack = [{ software: 'frappe', role: 'saas', status: 'evaluating' }];
+test('fails when a listed org has an empty stack', async () => {
+  const stack = [];
   const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack })));
-  assert.ok(errors.some((e) => /at least one "using"/.test(e.message)));
+  assert.ok(errors.some((e) => /at least one entry/.test(e.message)));
 });
 
 test('fails when a category is outside the vocabulary', async () => {
@@ -222,4 +219,13 @@ test('command line exits 0 on a good tree and non-zero on a bad one', async () =
   await check(await tree());
   const bad = await tree(change('software.huml', 'frappe', { category: 'games' }));
   await assert.rejects(check(bad), (err) => err.code !== 0 && /category "games"/.test(err.stderr));
+});
+
+// ---- seed data ----
+
+test('seed data loads and foss-united is listed', async () => {
+  const data = await loadAll('data');
+  const seeded = data.orgs.find((o) => o.slug === 'foss-united');
+  assert.equal(seeded.stage, 'listed');
+  assert.match(seeded.evidence_url, /^https:\/\/fossunited\.org\//);
 });
