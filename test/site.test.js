@@ -216,3 +216,54 @@ test('every internal link in the built site resolves to a file', async () => {
   }
   assert.deepEqual(broken, []);
 });
+
+// ---- about, submit, 404, data.json and feed ----
+
+const hostileTree = () => tree(withOrgs({ 'foss-united': org({ description: hostile }) }));
+const listedAndPending = () =>
+  tree(withOrgs({ 'a-org': org({ name: 'A Org' }), 'draft-org': org({ name: 'Draft Org', stage: 'pending' }) }));
+
+test('data.json has only listed orgs and no derived fields', async () => {
+  const data = JSON.parse(await page('/irof/', 'data.json', await listedAndPending()));
+  assert.deepEqual(data.orgs.map((o) => o.slug), ['a-org']);
+  assert.ok(data.orgs.every((o) => !('place' in o) && !('software' in o)));
+  assert.ok(data.software.every((s) => !('usedBy' in s)));
+});
+
+test('data.json keeps a description exactly as the source wrote it', async () => {
+  const data = JSON.parse(await page('/irof/', 'data.json', await hostileTree()));
+  assert.equal(data.orgs[0].description, hostile);
+});
+
+test('feed ids carry the base url, and none when the base is /', async () => {
+  const ids = async (base) => [...(await page(base, 'feed.xml')).matchAll(/<id>([^<]*)<\/id>/g)].map(([, id]) => id);
+  const prefixed = await ids('/irof/');
+  assert.ok(prefixed.length > 1);
+  assert.ok(prefixed.every((id) => id.startsWith('https://fossunited.github.io/irof/')), prefixed.join(' '));
+  const bare = await ids('/');
+  assert.ok(bare.every((id) => id.startsWith('https://fossunited.github.io/') && !id.includes('/irof/')), bare.join(' '));
+});
+
+test('feed escapes a hostile description as text', async () => {
+  const xml = await page('/irof/', 'feed.xml', await hostileTree());
+  assert.ok(xml.includes(hostileHtml));
+  assert.doesNotMatch(xml, /<script>/);
+});
+
+test('submit page links to the issue form', async () => {
+  const html = await page('/irof/', 'submit/index.html');
+  assert.match(html, /href="https:\/\/github\.com\/fossunited\/irof\/issues\/new\?template=add-org\.yml"/);
+});
+
+test('about page states the eligibility criteria and marks them as a draft', async () => {
+  const html = await page('/irof/', 'about/index.html');
+  assert.match(html, /based in or primarily works in India/);
+  assert.match(html, /public and needs no login/);
+  assert.match(html, /draft/i);
+});
+
+test('the 404 page exists and links home', async () => {
+  const html = await page('/irof/', '404.html');
+  assert.match(html, /<h1>Page not found<\/h1>/);
+  assert.match(html, /<a href="\/irof\/">/);
+});

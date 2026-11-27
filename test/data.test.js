@@ -251,6 +251,14 @@ test('facets carry a path, kind and title, and facetPages lists them all', () =>
   assert.equal(facetPages.length, facets.orgType.length + facets.state.length + facets.category.length);
 });
 
+test('published holds the listed orgs and all software as written, with no derived fields', () => {
+  const { published } = site();
+  assert.deepEqual(published.orgs.map((o) => o.slug), ['alpha-org', 'empty-org', 'zed-org']);
+  assert.equal(published.software.length, 3);
+  assert.ok(published.orgs.every((o) => !('place' in o) && !('software' in o)));
+  assert.ok(published.software.every((s) => !('usedBy' in s) && !('dependencies' in s)));
+});
+
 test('a depends_on cycle does not hang', () => {
   const loop = derive(
     dataset({

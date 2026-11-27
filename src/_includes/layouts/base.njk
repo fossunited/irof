@@ -6,6 +6,7 @@
   <title>{% if title %}{{ title }} | {% endif %}{{ site.title }}</title>
   <meta name="description" content="{{ description or site.description }}">
   <link rel="stylesheet" href="{{ '/assets/style.css' | url }}">
+  <link rel="alternate" type="application/atom+xml" title="{{ site.title }}" href="{{ '/feed.xml' | url }}">
 </head>
 <body>
   <a href="#main">Skip to content</a>
@@ -23,7 +24,7 @@
 {{ content | safe }}
   </main>
   <footer>
-    <p>Code under GPL-3.0. Content and data under CC BY-SA 4.0.</p>
+    <p>Code under GPL-3.0. Content and data under CC BY-SA 4.0. <a href="{{ '/data.json' | url }}">Data (JSON)</a>, <a href="{{ '/feed.xml' | url }}">Feed</a>.</p>
   </footer>
 </body>
 </html>

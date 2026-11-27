@@ -1,0 +1,22 @@
+---
+permalink: feed.xml
+eleventyExcludeFromCollections: true
+---
+<?xml version="1.0" encoding="utf-8"?>
+<feed xmlns="http://www.w3.org/2005/Atom">
+  <title>{{ site.title }}: listed organisations</title>
+  <id>{{ site.origin }}{{ '/' | url }}</id>
+  <link href="{{ site.origin }}{{ '/' | url }}"/>
+  <link rel="self" href="{{ site.origin }}{{ '/feed.xml' | url }}"/>
+  {%- set entries = irof.orgs | sort(true, false, "updated") %}
+  <updated>{% if entries | length %}{{ entries[0].updated }}T00:00:00Z{% else %}{{ page.date.toISOString() }}{% endif %}</updated>
+  {%- for org in entries %}
+  <entry>
+    <title>{{ org.name }}</title>
+    <id>{{ site.origin }}{{ ('/orgs/' + org.slug + '/') | url }}</id>
+    <link href="{{ site.origin }}{{ ('/orgs/' + org.slug + '/') | url }}"/>
+    <updated>{{ org.updated }}T00:00:00Z</updated>
+    <summary>{{ org.description }}</summary>
+  </entry>
+  {%- endfor %}
+</feed>
