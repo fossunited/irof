@@ -12,7 +12,7 @@ A static directory of Indian organisations that run on free and open source soft
 - **Own small classless stylesheet** driven by custom properties, light and dark, WCAG contrast tested. A designed theme can replace `src/assets/style.css`.
 - **No JavaScript on the site.** Pages are complete HTML. `/data.json` and the Atom feed are build output only and are never read back.
 - **Submissions** come from the issue form. A maintainer label runs `.github/workflows/org-from-issue.yml`, which appends a pending org and opens a pull request. The writer reads nothing about the submitter.
-- **CI is deploy only** (`.github/workflows/pages.yml`, push to `main`). Checks and scanners are added as the project matures, not before.
+- **CI is deploy only** (`.github/workflows/pages.yml`, push to `master`). Checks and scanners are added as the project matures, not before.
 - **Tools are pinned in `shell.nix`**, used through direnv. Packages missing from the system come from the shell, not a global install.
 
 ## Working rules
