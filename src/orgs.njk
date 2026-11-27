@@ -1,0 +1,14 @@
+---
+layout: layouts/base.njk
+title: Organisations
+---
+<h1>Organisations</h1>
+{% if irof.orgs | length %}
+<ul>
+  {%- for org in irof.orgs %}
+  <li>{% include "org-card.njk" %}</li>
+  {%- endfor %}
+</ul>
+{% else %}
+<p>No organisations are listed yet.</p>
+{% endif %}

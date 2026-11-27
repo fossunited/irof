@@ -1,0 +1,40 @@
+---
+layout: layouts/base.njk
+pagination:
+  data: irof.orgs
+  size: 1
+  alias: org
+permalink: "orgs/{{ org.slug }}/"
+eleventyComputed:
+  title: "{{ org.name }}"
+---
+<h1>{{ org.name }}</h1>
+<p>{{ org.description }}</p>
+<dl>
+  <dt>Type</dt>
+  <dd>{{ org.type }}</dd>
+  <dt>Place</dt>
+  <dd>{{ org.place }}</dd>
+  <dt>Website</dt>
+  <dd><a href="{{ org.website }}">{{ org.website }}</a></dd>
+  <dt>Source</dt>
+  <dd><a href="{{ org.evidence_url }}">{{ org.evidence_url }}</a></dd>
+  <dt>Last checked</dt>
+  <dd><time datetime="{{ org.updated }}">{{ org.updated }}</time></dd>
+</dl>
+
+<h2>Software</h2>
+<table>
+  <caption>Software named by {{ org.name }}</caption>
+  <thead>
+    <tr><th scope="col">Software</th><th scope="col">Category</th></tr>
+  </thead>
+  <tbody>
+    {%- for item in org.software %}
+    <tr>
+      <th scope="row"><a href="{{ ('/software/' + item.slug + '/') | url }}">{{ item.name }}</a></th>
+      <td>{{ item.category }}</td>
+    </tr>
+    {%- endfor %}
+  </tbody>
+</table>

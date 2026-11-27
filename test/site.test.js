@@ -5,6 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { org, tree } from './helpers.js';
 
 const run = promisify(execFile);
 const made = [];
@@ -69,13 +70,13 @@ test('borders meet 3 on card and main in both themes', () => {
 
 // ---- built pages ----
 
-const build = async (baseUrl) => {
+const build = async (baseUrl, dataDir = 'data') => {
   const out = await mkdtemp(path.join(tmpdir(), 'irof-site-'));
   made.push(out);
-  await run('node_modules/.bin/eleventy', ['--quiet', `--output=${out}`], { env: { ...process.env, IROF_BASE_URL: baseUrl } });
+  await run('node_modules/.bin/eleventy', ['--quiet', `--output=${out}`], { env: { ...process.env, IROF_BASE_URL: baseUrl, IROF_DATA: dataDir } });
   return out;
 };
-const page = async (baseUrl, file = 'index.html') => readFile(path.join(await build(baseUrl), file), 'utf8');
+const page = async (baseUrl, file = 'index.html', dataDir) => readFile(path.join(await build(baseUrl, dataDir), file), 'utf8');
 const internalLinks = (html) => [...html.matchAll(/(?:href|src)="(\/[^"]*)"/g)].map(([, url]) => url);
 
 test('home page has lang, skip link, main landmark and one h1', async () => {
@@ -99,4 +100,47 @@ test('home page shows the counts of listed orgs and software', async () => {
   const html = await page('/irof/');
   assert.match(html, /<strong>1<\/strong> organisations?/);
   assert.match(html, /<strong>22<\/strong> software/);
+});
+
+// ---- org pages ----
+
+const withOrgs = (orgs) => (files) => ({ ...files, 'orgs.huml': orgs });
+const hostile = '<script>alert(1)</script> & "quoted"';
+const hostileHtml = '&lt;script&gt;alert(1)&lt;/script&gt; &amp; &quot;quoted&quot;';
+
+test('directory lists every listed org as a card and no pending org', async () => {
+  const dir = await tree(
+    withOrgs({
+      'a-org': org({ name: 'A Org' }),
+      'b-org': org({ name: 'B Org' }),
+      'draft-org': org({ name: 'Draft Org', stage: 'pending' }),
+    }),
+  );
+  const html = await page('/irof/', 'orgs/index.html', dir);
+  assert.equal(html.match(/<article[\s>]/g).length, 2);
+  assert.match(html, /<a href="\/irof\/orgs\/a-org\/">A Org<\/a>/);
+  assert.match(html, /<a href="\/irof\/orgs\/b-org\/">B Org<\/a>/);
+  assert.doesNotMatch(html, /Draft Org/);
+});
+
+test('org page shows its stack as a table with caption and scope headers', async () => {
+  const html = await page('/irof/', 'orgs/foss-united/index.html');
+  assert.match(html, /<caption>[^<]*FOSS United/);
+  assert.match(html, /<th scope="col">Software<\/th>/);
+  assert.match(html, /<th scope="row"><a href="\/irof\/software\/umami\/">Umami Analytics<\/a><\/th>/);
+  assert.equal(html.match(/<h1[\s>]/g).length, 1);
+});
+
+test('a description with <script> and & is escaped on the card and the org page', async () => {
+  const dir = await tree(withOrgs({ 'foss-united': org({ description: hostile }) }));
+  for (const file of ['orgs/index.html', 'orgs/foss-united/index.html']) {
+    const html = await page('/irof/', file, dir);
+    assert.ok(html.includes(hostileHtml), `${file} should hold the escaped text`);
+    assert.doesNotMatch(html, /<script>alert/);
+  }
+});
+
+test('a listed org with an empty stack stops the build with a clear message', async () => {
+  const dir = await tree(withOrgs({ 'foss-united': org({ stack: [] }) }));
+  await assert.rejects(build('/irof/', dir), (err) => /at least one entry in its stack/.test(err.stderr + err.message));
 });

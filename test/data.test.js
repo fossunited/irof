@@ -1,37 +1,11 @@
-import { test, after } from 'node:test';
+import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, writeFile, rm } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
-import path from 'node:path';
 import { parse, stringify, validateOrg, validateSoftware, loadAll, derive, DataError } from '../lib/data.js';
+import { org, software, tree } from './helpers.js';
 
 const run = promisify(execFile);
-const made = [];
-after(() => Promise.all(made.map((dir) => rm(dir, { recursive: true, force: true }))));
-
-const org = (overrides = {}) => ({
-  name: 'FOSS United',
-  type: 'non-profit',
-  state: 'Karnataka',
-  website: 'https://fossunited.org',
-  description: 'A foundation that supports free and open source software.',
-  stage: 'listed',
-  evidence_url: 'https://fossunited.org/stack',
-  updated: '2026-11-27',
-  stack: [{ software: 'frappe' }],
-  ...overrides,
-});
-
-const software = (overrides = {}) => ({
-  name: 'Frappe',
-  website: 'https://frappe.io',
-  license: 'MIT',
-  category: 'productivity',
-  description: 'A low-code web framework.',
-  ...overrides,
-});
 
 const withoutKey = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key));
 const withStack = (change) => org({ stack: [{ ...org().stack[0], ...change }] });
@@ -124,22 +98,6 @@ test('accepts software without a license', () => {
 
 // ---- loader ----
 
-const goodFiles = () => ({
-  'orgs.huml': { 'foss-united': org() },
-  'software.huml': { frappe: software() },
-  'vocab.huml': { categories: ['productivity'], org_types: ['non-profit'] },
-});
-
-// Writes a data tree to a temp folder. `change` edits the files map before writing.
-const tree = async (change = (files) => files) => {
-  const dir = await mkdtemp(path.join(tmpdir(), 'irof-data-'));
-  made.push(dir);
-  for (const [name, value] of Object.entries(change(goodFiles()))) {
-    await writeFile(path.join(dir, name), typeof value === 'string' ? value : stringify(value));
-  }
-  return dir;
-};
-
 const errorsOf = async (dir) => {
   try {
     await loadAll(dir);
@@ -214,6 +172,11 @@ test('collects every error before failing', async () => {
   assert.ok(new Set(errors.map((e) => e.file)).size >= 2);
 });
 
+test('the error message lists every problem, so a build log shows the cause', async () => {
+  const both = (files) => change('software.huml', 'frappe', { category: 'games' })(change('orgs.huml', 'foss-united', { stage: 'maybe' })(files));
+  await assert.rejects(loadAll(await tree(both)), (err) => /software\.huml: frappe: category "games"/.test(err.message) && /orgs\.huml: foss-united: /.test(err.message));
+});
+
 test('command line exits 0 on a good tree and non-zero on a bad one', async () => {
   const check = (dir) => run('node', ['lib/data.js', dir]);
   await check(await tree());
@@ -257,6 +220,13 @@ test('links software to the orgs that use it', () => {
 
 test('a software only a pending org uses has an empty usedBy', () => {
   assert.deepEqual(site().software.find((s) => s.slug === 'lonely').usedBy, []);
+});
+
+test('gives each org its software records in stack order and a place', () => {
+  const [alpha] = site().orgs;
+  assert.deepEqual(alpha.software.map((s) => s.slug), ['frappe', 'redis']);
+  assert.equal(alpha.place, 'Karnataka');
+  assert.equal(site().orgs.find((o) => o.slug === 'zed-org').place, 'Tamil Nadu');
 });
 
 test('an org with an empty stack still derives', () => {

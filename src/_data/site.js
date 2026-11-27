@@ -3,5 +3,9 @@ export default {
   title: 'India Runs on FOSS',
   description: 'A directory of Indian organisations that run on free and open source software.',
   baseUrl: process.env.IROF_BASE_URL ?? '/irof/',
-  nav: [{ title: 'Home', path: '/' }],
+  dataDir: process.env.IROF_DATA ?? 'data',
+  nav: [
+    { title: 'Home', path: '/' },
+    { title: 'Organisations', path: '/orgs/' },
+  ],
 };
