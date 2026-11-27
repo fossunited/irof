@@ -1,0 +1,15 @@
+# India Runs on FOSS task runner. Recipes are added as each stage lands.
+
+set shell := ["bash", "-uc"]
+
+# List recipes
+default:
+    @just --list
+
+# Install npm dependencies
+install:
+    npm install
+
+# Run all tests
+test:
+    node --test test/

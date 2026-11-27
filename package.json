@@ -1,0 +1,13 @@
+{
+  "name": "irof",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "GPL-3.0-or-later",
+  "description": "India Runs on FOSS: a directory of Indian organisations running free and open source software",
+  "dependencies": {
+    "@11ty/eleventy": "^3.1.8",
+    "@huml-lang/huml": "^0.2.0",
+    "ajv": "^8.20.0"
+  }
+}
