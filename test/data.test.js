@@ -2,7 +2,9 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { parse, stringify, validateOrg, validateSoftware, loadAll, derive, DataError } from '../lib/data.js';
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { parse, stringify, validateOrg, validateSoftware, loadAll, derive, issueToOrg, addOrg, ISSUE_FIELDS, DataError } from '../lib/data.js';
 import { org, software, tree } from './helpers.js';
 
 const run = promisify(execFile);
@@ -281,4 +283,93 @@ test('seed data loads and foss-united is listed', async () => {
   const seeded = data.orgs.find((o) => o.slug === 'foss-united');
   assert.equal(seeded.stage, 'listed');
   assert.match(seeded.evidence_url, /^https:\/\/fossunited\.org\//);
+});
+
+// ---- issue form to org ----
+
+const today = new Date('2026-12-01T10:00:00Z');
+
+// Builds an issue body the way GitHub renders an issue form: a heading per field, then its value.
+const issueBody = (overrides = {}) => {
+  const fields = {
+    name: 'FOSS 4ever',
+    type: 'community',
+    state: 'Kerala',
+    city: 'Kochi',
+    website: 'https://example.org',
+    description: 'A community that runs on free software.',
+    evidence_url: 'https://example.org/stack',
+    software: 'Frappe',
+    consent: '- [X] I confirm the evidence page is public and I may submit this organisation.',
+    ...overrides,
+  };
+  return Object.entries(ISSUE_FIELDS).map(([key, label]) => `### ${label}\n\n${fields[key] || '_No response_'}\n`).join('\n');
+};
+
+const orgsFile = (dir) => path.join(dir, 'orgs.huml');
+
+test('converts a full issue to a pending org that loadAll accepts', async () => {
+  const dir = await tree();
+  const slug = await addOrg(dir, issueBody(), today);
+  const added = (await loadAll(dir)).orgs.find((o) => o.slug === slug);
+  assert.equal(slug, 'foss-4ever');
+  assert.deepEqual(added, {
+    slug, name: 'FOSS 4ever', type: 'community', state: 'Kerala', city: 'Kochi', website: 'https://example.org',
+    description: 'A community that runs on free software.', stage: 'pending', evidence_url: 'https://example.org/stack',
+    updated: '2026-12-01', stack: [{ software: 'frappe' }],
+  });
+});
+
+test('tolerates CRLF line endings and trailing spaces', async () => {
+  const messy = issueBody().replace(/\n/g, '  \r\n');
+  const [plain, crlf] = [await tree(), await tree()];
+  await addOrg(plain, issueBody(), today);
+  await addOrg(crlf, messy, today);
+  assert.deepEqual((await loadAll(crlf)).orgs, (await loadAll(plain)).orgs);
+});
+
+test('keeps a quote, an ampersand and a tag inside a description', async () => {
+  const dir = await tree();
+  const description = 'He said "hi" & <b>left</b>';
+  await addOrg(dir, issueBody({ description }), today);
+  assert.equal((await loadAll(dir)).orgs.find((o) => o.slug === 'foss-4ever').description, description);
+});
+
+test('rejects an existing slug and writes nothing', async () => {
+  const dir = await tree();
+  const before = await readFile(orgsFile(dir), 'utf8');
+  await assert.rejects(addOrg(dir, issueBody({ name: 'FOSS United' }), today), /"foss-united" already exists/);
+  assert.equal(await readFile(orgsFile(dir), 'utf8'), before);
+});
+
+test('rejects software that is not in the directory and writes nothing', async () => {
+  const dir = await tree();
+  const before = await readFile(orgsFile(dir), 'utf8');
+  await assert.rejects(addOrg(dir, issueBody({ software: 'Frappe\nNothing Yet' }), today), /not in the directory yet: Nothing Yet/);
+  assert.equal(await readFile(orgsFile(dir), 'utf8'), before);
+});
+
+test('matches software by name or slug, ignoring bullets and repeats', () => {
+  const known = { orgs: [], software: [{ slug: 'frappe', name: 'Frappe' }] };
+  const { block } = issueToOrg(issueBody({ software: '- Frappe\n* frappe\nFRAPPE' }), known, today);
+  assert.equal(block.match(/software: "frappe"/g).length, 1);
+});
+
+test('requires the consent checkbox', () => {
+  const known = { orgs: [], software: [{ slug: 'frappe', name: 'Frappe' }] };
+  assert.throws(() => issueToOrg(issueBody({ consent: '- [ ] I confirm the evidence page is public.' }), known, today), /consent/);
+});
+
+test('collects no submitter personal data', async () => {
+  const dir = await tree();
+  await addOrg(dir, `${issueBody()}\nSubmitted by @octocat <octo@example.org>\n`, today);
+  const added = parse(await readFile(orgsFile(dir), 'utf8'), 'orgs.huml')['foss-4ever'];
+  const allowed = ['name', 'type', 'state', 'city', 'website', 'description', 'stage', 'evidence_url', 'updated', 'stack'];
+  assert.ok(Object.keys(added).every((key) => allowed.includes(key)));
+  assert.doesNotMatch(await readFile(orgsFile(dir), 'utf8'), /octocat|octo@/);
+});
+
+test('the issue form asks for exactly the fields the parser reads', async () => {
+  const form = await readFile('.github/ISSUE_TEMPLATE/add-org.yml', 'utf8');
+  for (const label of Object.values(ISSUE_FIELDS)) assert.ok(form.includes(`label: ${label}`), `form lacks "${label}"`);
 });

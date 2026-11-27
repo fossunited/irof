@@ -25,3 +25,7 @@ serve:
 # Build the site into _site
 build:
     npx eleventy
+
+# Append the org in a saved issue body to data/orgs.huml as pending
+add-org file dir="data":
+    node lib/data.js add-org {{file}} {{dir}}

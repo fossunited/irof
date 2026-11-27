@@ -1,0 +1,55 @@
+name: Org from issue
+
+# A maintainer adds the `org-approved` label to an add-organisation issue. The workflow appends the
+# org to data/orgs.huml as pending and opens a pull request for review. The issue text is only parsed
+# as data by lib/data.js, never run, and the issue number reaches the shell through an env var.
+
+on:
+  issues:
+    types: [labeled]
+  workflow_dispatch:
+    inputs:
+      issue_number:
+        description: Issue number to convert
+        required: true
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: read
+
+jobs:
+  convert:
+    if: github.event_name == 'workflow_dispatch' || github.event.label.name == 'org-approved'
+    runs-on: ubuntu-latest
+    env:
+      ISSUE: ${{ inputs.issue_number || github.event.issue.number }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci
+
+      - name: Fetch the issue body
+        run: gh issue view "$ISSUE" --json body --jq .body > "$RUNNER_TEMP/issue.md"
+
+      - name: Add the org as pending
+        id: add
+        run: echo "slug=$(node lib/data.js add-org "$RUNNER_TEMP/issue.md")" >> "$GITHUB_OUTPUT"
+
+      - name: Check all the data
+        run: node lib/data.js
+
+      - uses: peter-evans/create-pull-request@v6
+        with:
+          commit-message: "content: add ${{ steps.add.outputs.slug }} from issue #${{ env.ISSUE }}"
+          title: "content: add ${{ steps.add.outputs.slug }} from issue #${{ env.ISSUE }}"
+          body: "Generated from #${{ env.ISSUE }}. The org is added as pending. Review the evidence page, then set `stage: listed` to publish it."
+          branch: org/issue-${{ env.ISSUE }}
+          add-paths: data/orgs.huml

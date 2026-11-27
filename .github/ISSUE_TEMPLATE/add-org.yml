@@ -1,0 +1,83 @@
+name: Add an organisation
+description: Suggest an Indian organisation that runs on free and open source software
+title: "[ORG] Organisation name"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Fill every field. A maintainer reviews the issue before the organisation is listed. The form asks for no personal details about you.
+
+  - type: input
+    id: name
+    attributes:
+      label: Organisation name
+    validations:
+      required: true
+
+  - type: dropdown
+    id: type
+    attributes:
+      label: Type
+      options:
+        - company
+        - non-profit
+        - government
+        - education
+        - community
+        - other
+    validations:
+      required: true
+
+  - type: input
+    id: state
+    attributes:
+      label: State
+      placeholder: Karnataka
+    validations:
+      required: true
+
+  - type: input
+    id: city
+    attributes:
+      label: City
+
+  - type: input
+    id: website
+    attributes:
+      label: Website
+      placeholder: https://example.org
+    validations:
+      required: true
+
+  - type: textarea
+    id: description
+    attributes:
+      label: Description
+      description: One or two plain sentences, at most 280 characters.
+    validations:
+      required: true
+
+  - type: input
+    id: evidence_url
+    attributes:
+      label: Evidence URL
+      description: A public page, with no login, where the organisation names the software it uses.
+      placeholder: https://example.org/stack
+    validations:
+      required: true
+
+  - type: textarea
+    id: software
+    attributes:
+      label: Software
+      description: One per line, named as on the evidence page. Only software already in the directory can be added, so a maintainer may add a missing one first.
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: consent
+    attributes:
+      label: Consent
+      options:
+        - label: I confirm the evidence page is public and I may submit this organisation.
+          required: true
