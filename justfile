@@ -17,3 +17,11 @@ test:
 # Check every data file and the links between them
 check-data dir="data":
     node lib/data.js {{dir}}
+
+# Serve with live reload
+serve:
+    npx eleventy --serve
+
+# Build the site into _site
+build:
+    npx eleventy

@@ -1,0 +1,102 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+
+const run = promisify(execFile);
+const made = [];
+after(() => Promise.all(made.map((dir) => rm(dir, { recursive: true, force: true }))));
+
+// ---- colour tokens ----
+
+const css = await readFile('src/assets/style.css', 'utf8');
+
+// Custom properties of the first block that follows `opener`, as a name to value map.
+const tokensAfter = (opener) => {
+  const body = css.slice(css.indexOf(opener)).match(/\{([^{}]*)\}/)[1];
+  return Object.fromEntries([...body.matchAll(/--([\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value.trim()]));
+};
+const light = tokensAfter(':root');
+const dark = { ...light, ...tokensAfter('@media (prefers-color-scheme: dark) {\n  :root') };
+
+const rgbOf = (color) => {
+  if (color.startsWith('#')) return [1, 3, 5].map((i) => parseInt(color.slice(i, i + 2), 16) / 255);
+  const [h, s, l] = color.match(/[\d.]+/g).map(Number);
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  return [0, 8, 4].map((n) => {
+    const k = (n + h / 30) % 12;
+    return l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+  });
+};
+const luminance = (color) =>
+  rgbOf(color)
+    .map((c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+    .reduce((sum, c, i) => sum + c * [0.2126, 0.7152, 0.0722][i], 0);
+const contrast = (a, b) => {
+  const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
+  return (hi + 0.05) / (lo + 0.05);
+};
+const atLeast = (theme, fg, bg, ratio) =>
+  assert.ok(contrast(theme[fg], theme[bg]) >= ratio, `${fg} on ${bg} is ${contrast(theme[fg], theme[bg]).toFixed(2)}, needs ${ratio}`);
+
+test('accent text meets 4.5 on light card and main', () => {
+  atLeast(light, 'accent', 'card', 4.5);
+  atLeast(light, 'accent', 'main', 4.5);
+});
+
+test('dark accent meets 4.5 on dark card and main', () => {
+  atLeast(dark, 'accent', 'card', 4.5);
+  atLeast(dark, 'accent', 'main', 4.5);
+});
+
+test('text on accent fill meets 4.5 in both themes', () => {
+  atLeast(light, 'on-accent', 'accent', 4.5);
+  atLeast(dark, 'on-accent', 'accent', 4.5);
+});
+
+test('text and muted text meet 4.5 on card and main in both themes', () => {
+  for (const theme of [light, dark]) {
+    for (const fg of ['text', 'muted']) for (const bg of ['card', 'main']) atLeast(theme, fg, bg, 4.5);
+  }
+});
+
+test('borders meet 3 on card and main in both themes', () => {
+  for (const theme of [light, dark]) for (const bg of ['card', 'main']) atLeast(theme, 'border', bg, 3);
+});
+
+// ---- built pages ----
+
+const build = async (baseUrl) => {
+  const out = await mkdtemp(path.join(tmpdir(), 'irof-site-'));
+  made.push(out);
+  await run('node_modules/.bin/eleventy', ['--quiet', `--output=${out}`], { env: { ...process.env, IROF_BASE_URL: baseUrl } });
+  return out;
+};
+const page = async (baseUrl, file = 'index.html') => readFile(path.join(await build(baseUrl), file), 'utf8');
+const internalLinks = (html) => [...html.matchAll(/(?:href|src)="(\/[^"]*)"/g)].map(([, url]) => url);
+
+test('home page has lang, skip link, main landmark and one h1', async () => {
+  const html = await page('/irof/');
+  assert.match(html, /<html lang="en"/);
+  assert.match(html, /<a href="#main"/);
+  assert.match(html, /<main id="main"/);
+  assert.equal(html.match(/<h1[\s>]/g).length, 1);
+});
+
+test('links carry the base url prefix, or none when the base is /', async () => {
+  const prefixed = internalLinks(await page('/irof/'));
+  assert.ok(prefixed.length > 0);
+  assert.ok(prefixed.every((url) => url.startsWith('/irof/')), prefixed.join(' '));
+  const bare = internalLinks(await page('/'));
+  assert.ok(bare.length > 0);
+  assert.ok(bare.every((url) => !url.startsWith('/irof/')), bare.join(' '));
+});
+
+test('home page shows the counts of listed orgs and software', async () => {
+  const html = await page('/irof/');
+  assert.match(html, /<strong>1<\/strong> organisations?/);
+  assert.match(html, /<strong>22<\/strong> software/);
+});
