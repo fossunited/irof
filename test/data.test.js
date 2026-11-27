@@ -5,7 +5,7 @@ import { promisify } from 'node:util';
 import { mkdtemp, writeFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { parse, stringify, validateOrg, validateSoftware, loadAll, DataError } from '../lib/data.js';
+import { parse, stringify, validateOrg, validateSoftware, loadAll, derive, DataError } from '../lib/data.js';
 
 const run = promisify(execFile);
 const made = [];
@@ -219,6 +219,70 @@ test('command line exits 0 on a good tree and non-zero on a bad one', async () =
   await check(await tree());
   const bad = await tree(change('software.huml', 'frappe', { category: 'games' }));
   await assert.rejects(check(bad), (err) => err.code !== 0 && /category "games"/.test(err.stderr));
+});
+
+// ---- derive ----
+
+const slugged = (slug, record, extra = {}) => ({ slug, ...record, ...extra });
+const dataset = ({ orgs, software }) => ({ orgs, software, vocab: { categories: [], orgTypes: [] } });
+const stackOf = (...slugs) => slugs.map((software) => ({ software }));
+
+const site = () =>
+  derive(
+    dataset({
+      orgs: [
+        slugged('zed-org', org({ name: 'Zed Org', state: 'Tamil Nadu', stack: stackOf('frappe') })),
+        slugged('alpha-org', org({ name: 'Alpha Org', type: 'company', stack: stackOf('frappe', 'redis') })),
+        slugged('draft-org', org({ name: 'Draft Org', stage: 'pending', stack: stackOf('lonely') })),
+        slugged('empty-org', org({ name: 'Empty Org', stack: [] })),
+      ],
+      software: [
+        slugged('redis', software({ name: 'Redis', category: 'database' })),
+        slugged('frappe', software({ name: 'Frappe' })),
+        slugged('lonely', software({ name: 'Lonely', category: 'devtools' })),
+      ],
+    }),
+  );
+
+test('excludes pending orgs and sorts the rest by name', () => {
+  assert.deepEqual(site().orgs.map((o) => o.slug), ['alpha-org', 'empty-org', 'zed-org']);
+  assert.deepEqual(site().stats, { orgs: 3, software: 3 });
+});
+
+test('links software to the orgs that use it', () => {
+  const frappe = site().software.find((s) => s.slug === 'frappe');
+  assert.deepEqual(frappe.usedBy.map((u) => u.org.slug), ['alpha-org', 'zed-org']);
+  assert.equal(frappe.usedBy[0].adoption.software, 'frappe');
+});
+
+test('a software only a pending org uses has an empty usedBy', () => {
+  assert.deepEqual(site().software.find((s) => s.slug === 'lonely').usedBy, []);
+});
+
+test('an org with an empty stack still derives', () => {
+  assert.ok(site().orgs.some((o) => o.slug === 'empty-org' && o.stack.length === 0));
+});
+
+test('facets are sorted, keyed for urls and non-empty', () => {
+  const { orgType, state, category } = site().facets;
+  assert.deepEqual(state.map((f) => f.key), ['karnataka', 'tamil-nadu']);
+  assert.equal(state[1].label, 'Tamil Nadu');
+  assert.deepEqual(orgType.map((f) => f.label), ['company', 'non-profit']);
+  assert.deepEqual(category.map((f) => f.key), ['database', 'devtools', 'productivity']);
+  assert.deepEqual(category.find((f) => f.key === 'productivity').items.map((s) => s.slug), ['frappe']);
+});
+
+test('a depends_on cycle does not hang', () => {
+  const loop = derive(
+    dataset({
+      orgs: [],
+      software: [
+        slugged('a', software({ name: 'A', depends_on: ['b'] })),
+        slugged('b', software({ name: 'B', depends_on: ['a'] })),
+      ],
+    }),
+  );
+  assert.deepEqual(loop.software.map((s) => s.depends_on), [['b'], ['a']]);
 });
 
 // ---- seed data ----
