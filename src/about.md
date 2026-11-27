@@ -4,15 +4,26 @@ title: About
 ---
 # About
 
-India Runs on FOSS is a directory of Indian organisations that run on free and open source software. Each listing links to a public page where the organisation says what it uses.
+## What is India Runs on FOSS?
 
-## Who can be listed
+India Runs on FOSS is a community project that makes it easy to see who in India is choosing open tools over proprietary ones. Every organisation we list shares a public page, often at `/stack`, with an open and honest list of the software it relies on, so others can learn from it, copy it and move to FOSS themselves.
+
+## How it works
+
+1. **Publish a /stack page.** Add a page at `yourdomain.in/stack` listing the tools you use: OS, email, chat, office suite, hosting, analytics, design and more.
+2. **Submit it here.** Send us your organisation's details and the link to your /stack page using the [form]({{ '/submit/' | url }}).
+3. **Get listed.** We review each submission, and approved organisations appear in the public [directory]({{ '/orgs/' | url }}).
+
+## What we look for
 
 These criteria are a draft. FOSS United will confirm them.
 
 - The organisation is based in or primarily works in India.
-- Free and open source software is its primary choice, and proprietary tools are the exception.
-- The evidence page is public and needs no login.
+- Free and open source software is its primary choice. Some proprietary tools are fine if they are the exception, not the rule.
+- The /stack page is public and needs no login.
+- It lists the software the organisation actually uses, by category and tool.
+
+New to the idea? A `/stack` page is just a plain page on your site, like `/about` or `/contact`, that documents your tools.
 
 ## How the data is shown
 

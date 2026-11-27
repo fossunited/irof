@@ -1,8 +1,9 @@
 ---
 layout: layouts/base.njk
-title: Organisations
+title: Directory
 ---
-<h1>Organisations</h1>
+<h1>Directory</h1>
+<p>Organisations in India that primarily run on free and open source software.</p>
 {% if irof.orgs | length %}
 {% set links = irof.facets.orgType %}{% set heading = "Browse by type" %}
 {% include "facet-links.njk" %}
@@ -14,5 +15,5 @@ title: Organisations
   {%- endfor %}
 </ul>
 {% else %}
-<p>No organisations are listed yet.</p>
+<p>No organisations are listed yet. Be the first: <a href="{{ '/submit/' | url }}">submit your /stack</a>.</p>
 {% endif %}
