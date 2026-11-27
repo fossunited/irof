@@ -1,0 +1,46 @@
+---
+layout: layouts/base.njk
+pagination:
+  data: irof.software
+  size: 1
+  alias: item
+permalink: "software/{{ item.slug }}/"
+eleventyComputed:
+  title: "{{ item.name }}"
+---
+<h1>{{ item.name }}</h1>
+<p>{{ item.description }}</p>
+<dl>
+  <dt>Category</dt>
+  <dd><a href="{{ ('/software/category/' + item.category + '/') | url }}">{{ item.category }}</a></dd>
+  <dt>Website</dt>
+  <dd><a href="{{ item.website }}">{{ item.website }}</a></dd>
+  {%- if item.repo %}
+  <dt>Repository</dt>
+  <dd><a href="{{ item.repo }}">{{ item.repo }}</a></dd>
+  {%- endif %}
+  {%- if item.license %}
+  <dt>Licence</dt>
+  <dd>{{ item.license }}</dd>
+  {%- endif %}
+</dl>
+
+<h2>Used by</h2>
+{% if item.usedBy | length %}
+<ul>
+  {%- for use in item.usedBy %}
+  <li><a href="{{ ('/orgs/' + use.org.slug + '/') | url }}">{{ use.org.name }}</a></li>
+  {%- endfor %}
+</ul>
+{% else %}
+<p>No organisation lists this software yet.</p>
+{% endif %}
+
+{% if item.dependencies | length %}
+<h2>Depends on</h2>
+<ul>
+  {%- for dependency in item.dependencies %}
+  <li><a href="{{ ('/software/' + dependency.slug + '/') | url }}">{{ dependency.name }}</a></li>
+  {%- endfor %}
+</ul>
+{% endif %}

@@ -1,0 +1,8 @@
+<nav aria-label="{{ heading }}">
+  <h2>{{ heading }}</h2>
+  <ul>
+    {%- for facet in links %}
+    <li><a href="{{ facet.path | url }}">{{ facet.label }}</a> ({{ facet.items | length }})</li>
+    {%- endfor %}
+  </ul>
+</nav>

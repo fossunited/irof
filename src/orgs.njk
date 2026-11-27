@@ -4,6 +4,10 @@ title: Organisations
 ---
 <h1>Organisations</h1>
 {% if irof.orgs | length %}
+{% set links = irof.facets.orgType %}{% set heading = "Browse by type" %}
+{% include "facet-links.njk" %}
+{% set links = irof.facets.state %}{% set heading = "Browse by state" %}
+{% include "facet-links.njk" %}
 <ul>
   {%- for org in irof.orgs %}
   <li>{% include "org-card.njk" %}</li>

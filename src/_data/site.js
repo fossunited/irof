@@ -7,5 +7,6 @@ export default {
   nav: [
     { title: 'Home', path: '/' },
     { title: 'Organisations', path: '/orgs/' },
+    { title: 'Software', path: '/software/' },
   ],
 };

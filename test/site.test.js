@@ -2,10 +2,10 @@ import { test, after } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { org, tree } from './helpers.js';
+import { org, software, tree } from './helpers.js';
 
 const run = promisify(execFile);
 const made = [];
@@ -143,4 +143,76 @@ test('a description with <script> and & is escaped on the card and the org page'
 test('a listed org with an empty stack stops the build with a clear message', async () => {
   const dir = await tree(withOrgs({ 'foss-united': org({ stack: [] }) }));
   await assert.rejects(build('/irof/', dir), (err) => /at least one entry in its stack/.test(err.stderr + err.message));
+});
+
+// ---- software and facet pages ----
+
+const read = (dir, file) => readFile(path.join(dir, file), 'utf8');
+const withSoftware = (records) => (files) => ({ ...files, 'software.huml': records });
+const withOrgsAndSoftware = (orgs, records) => (files) => withSoftware(records)(withOrgs(orgs)(files));
+
+test('software page lists the orgs that use it and links its category', async () => {
+  const html = await page('/irof/', 'software/umami/index.html');
+  assert.match(html, /<h1>Umami Analytics<\/h1>/);
+  assert.match(html, /<a href="\/irof\/orgs\/foss-united\/">FOSS United<\/a>/);
+  assert.match(html, /<a href="\/irof\/software\/category\/analytics\/">analytics<\/a>/);
+});
+
+test('software with no users says none yet', async () => {
+  const dir = await tree(
+    withOrgsAndSoftware({ 'foss-united': org() }, { frappe: software(), lonely: software({ name: 'Lonely' }) }),
+  );
+  const html = await page('/irof/', 'software/lonely/index.html', dir);
+  assert.match(html, /No organisation lists this software yet/);
+});
+
+test('software index lists every software as a card', async () => {
+  const html = await page('/irof/', 'software/index.html');
+  assert.equal(html.match(/<article[\s>]/g).length, 22);
+});
+
+test('a facet page lists only its members', async () => {
+  const dir = await tree(
+    withOrgs({ 'a-org': org({ name: 'A Org' }), 'b-org': org({ name: 'B Org', state: 'Tamil Nadu' }) }),
+  );
+  const out = await build('/irof/', dir);
+  const karnataka = await read(out, 'orgs/state/karnataka/index.html');
+  assert.match(karnataka, /A Org/);
+  assert.doesNotMatch(karnataka, /B Org/);
+  assert.match(await read(out, 'orgs/state/tamil-nadu/index.html'), /B Org/);
+});
+
+test('a software category facet lists only its members', async () => {
+  const html = await page('/irof/', 'software/category/database/index.html');
+  assert.match(html, /Redis/);
+  assert.match(html, /MariaDB/);
+  assert.doesNotMatch(html, /Umami/);
+});
+
+test('depends_on links resolve, even in a cycle', async () => {
+  const dir = await tree(
+    withOrgsAndSoftware(
+      { 'foss-united': org({ stack: [{ software: 'a' }] }) },
+      { a: software({ name: 'Alpha', depends_on: ['b'] }), b: software({ name: 'Beta', depends_on: ['a'] }) },
+    ),
+  );
+  const out = await build('/irof/', dir);
+  assert.match(await read(out, 'software/a/index.html'), /<a href="\/irof\/software\/b\/">Beta<\/a>/);
+  assert.match(await read(out, 'software/b/index.html'), /<a href="\/irof\/software\/a\/">Alpha<\/a>/);
+});
+
+test('every internal link in the built site resolves to a file', async () => {
+  const out = await build('/irof/');
+  const files = (await readdir(out, { recursive: true })).filter((f) => f.endsWith('.html'));
+  const broken = [];
+  for (const file of files) {
+    for (const url of internalLinks(await read(out, file))) {
+      const target = url.replace(/^\/irof\//, '').split('#')[0];
+      const resolved = target === '' || target.endsWith('/') ? `${target}index.html` : target;
+      if (!(await readdir(path.dirname(path.join(out, resolved))).then((names) => names.includes(path.basename(resolved)), () => false))) {
+        broken.push(`${file} -> ${url}`);
+      }
+    }
+  }
+  assert.deepEqual(broken, []);
 });

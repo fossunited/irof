@@ -1,0 +1,22 @@
+---
+layout: layouts/base.njk
+pagination:
+  data: irof.facetPages
+  size: 1
+  alias: facet
+permalink: "{{ facet.path }}"
+eleventyComputed:
+  title: "{{ facet.title }}"
+---
+<h1>{{ facet.title }}</h1>
+<ul>
+  {%- if facet.kind == "orgs" %}
+  {%- for org in facet.items %}
+  <li>{% include "org-card.njk" %}</li>
+  {%- endfor %}
+  {%- else %}
+  {%- for item in facet.items %}
+  <li>{% include "software-card.njk" %}</li>
+  {%- endfor %}
+  {%- endif %}
+</ul>

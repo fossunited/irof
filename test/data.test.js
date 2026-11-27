@@ -242,6 +242,15 @@ test('facets are sorted, keyed for urls and non-empty', () => {
   assert.deepEqual(category.find((f) => f.key === 'productivity').items.map((s) => s.slug), ['frappe']);
 });
 
+test('facets carry a path, kind and title, and facetPages lists them all', () => {
+  const { facets, facetPages } = site();
+  assert.deepEqual(facets.state[1], { key: 'tamil-nadu', label: 'Tamil Nadu', kind: 'orgs', path: '/orgs/state/tamil-nadu/', title: 'Organisations in Tamil Nadu', items: facets.state[1].items });
+  assert.equal(facets.orgType[0].path, '/orgs/type/company/');
+  assert.equal(facets.category[0].title, 'Software in category database');
+  assert.equal(facets.category[0].kind, 'software');
+  assert.equal(facetPages.length, facets.orgType.length + facets.state.length + facets.category.length);
+});
+
 test('a depends_on cycle does not hang', () => {
   const loop = derive(
     dataset({
@@ -253,6 +262,8 @@ test('a depends_on cycle does not hang', () => {
     }),
   );
   assert.deepEqual(loop.software.map((s) => s.depends_on), [['b'], ['a']]);
+  assert.equal(loop.software[0].dependencies[0].slug, 'b');
+  assert.equal(loop.software[0].dependencies[0].dependencies, undefined);
 });
 
 // ---- seed data ----

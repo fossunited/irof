@@ -1,0 +1,16 @@
+---
+layout: layouts/base.njk
+title: Software
+---
+<h1>Software</h1>
+{% if irof.software | length %}
+{% set links = irof.facets.category %}{% set heading = "Browse by category" %}
+{% include "facet-links.njk" %}
+<ul>
+  {%- for item in irof.software %}
+  <li>{% include "software-card.njk" %}</li>
+  {%- endfor %}
+</ul>
+{% else %}
+<p>No software is listed yet.</p>
+{% endif %}
