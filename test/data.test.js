@@ -1,0 +1,225 @@
+import { test, after } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { mkdtemp, writeFile, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
+import { parse, stringify, validateOrg, validateSoftware, loadAll, DataError } from '../lib/data.js';
+
+const run = promisify(execFile);
+const made = [];
+after(() => Promise.all(made.map((dir) => rm(dir, { recursive: true, force: true }))));
+
+const org = (overrides = {}) => ({
+  name: 'FOSS United',
+  type: 'non-profit',
+  state: 'Karnataka',
+  website: 'https://fossunited.org',
+  description: 'A foundation that supports free and open source software.',
+  stage: 'listed',
+  evidence_url: 'https://fossunited.org/stack',
+  updated: '2026-11-27',
+  stack: [{ software: 'frappe', role: 'self-hosted', status: 'using' }],
+  ...overrides,
+});
+
+const software = (overrides = {}) => ({
+  name: 'Frappe',
+  website: 'https://frappe.io',
+  license: 'MIT',
+  category: 'productivity',
+  description: 'A low-code web framework.',
+  ...overrides,
+});
+
+const withoutKey = (obj, key) => Object.fromEntries(Object.entries(obj).filter(([k]) => k !== key));
+const withStack = (change) => org({ stack: [{ ...org().stack[0], ...change }] });
+
+// ---- file syntax ----
+
+const sample = `%HUML v0.2.0
+name: "FOSS United"
+description: "Runs on \\"open\\" & free software."
+stack::
+  - ::
+    software: "frappe"
+    role: "self-hosted"
+`;
+
+const parsed = {
+  name: 'FOSS United',
+  description: 'Runs on "open" & free software.',
+  stack: [{ software: 'frappe', role: 'self-hosted' }],
+};
+
+test('parses the sample org', () => {
+  assert.deepEqual(parse(sample, 'sample.huml'), parsed);
+});
+
+test('error names the line', () => {
+  const badIndent = '%HUML v0.2.0\nname: "x"\nstack::\n   - ::\n';
+  assert.throws(() => parse(badIndent, 'sample.huml'), /sample\.huml.*4/);
+});
+
+test('round trips', () => {
+  assert.deepEqual(parse(stringify(parsed), 'x'), parsed);
+});
+
+test('output starts with the version directive', () => {
+  assert.match(stringify(parsed), /^%HUML v0\.2\.0\n/);
+});
+
+test('survives trailing space and quote in a string', () => {
+  const value = { description: 'He said "hi" & left ' };
+  assert.deepEqual(parse(stringify(value), 'x'), value);
+});
+
+// ---- schema ----
+
+test('accepts a minimal listed org', () => {
+  assert.deepEqual(validateOrg(org()), []);
+});
+
+test('rejects a missing evidence_url when stage is listed', () => {
+  assert.notDeepEqual(validateOrg(withoutKey(org(), 'evidence_url')), []);
+});
+
+test('accepts a pending org without evidence_url', () => {
+  assert.deepEqual(validateOrg(withoutKey(org({ stage: 'pending' }), 'evidence_url')), []);
+});
+
+test('rejects description over 280 characters', () => {
+  assert.notDeepEqual(validateOrg(org({ description: 'x'.repeat(281) })), []);
+});
+
+test('rejects role outside self-hosted|saas|embedded|contributor', () => {
+  assert.notDeepEqual(validateOrg(withStack({ role: 'fan' })), []);
+});
+
+test('rejects status outside using|evaluating|retired', () => {
+  assert.notDeepEqual(validateOrg(withStack({ status: 'dreaming' })), []);
+});
+
+test('rejects org type outside company|non-profit|government|education|community|other', () => {
+  assert.notDeepEqual(validateOrg(org({ type: 'club' })), []);
+});
+
+test('rejects a website that is not an http url', () => {
+  assert.notDeepEqual(validateOrg(org({ website: 'javascript:alert(1)' })), []);
+});
+
+test('accepts an extra map', () => {
+  assert.deepEqual(validateOrg(org({ extra: { employees: 40 } })), []);
+});
+
+test('rejects an unknown top-level field', () => {
+  assert.notDeepEqual(validateOrg(org({ colour: 'blue' })), []);
+});
+
+test('accepts software with SPDX license string', () => {
+  assert.deepEqual(validateSoftware(software({ license: 'MIT OR Apache-2.0' })), []);
+});
+
+test('rejects software without a license', () => {
+  assert.notDeepEqual(validateSoftware(withoutKey(software(), 'license')), []);
+});
+
+// ---- loader ----
+
+const goodFiles = () => ({
+  'orgs.huml': { 'foss-united': org() },
+  'software.huml': { frappe: software() },
+  'vocab.huml': { categories: ['productivity'], org_types: ['non-profit'] },
+});
+
+// Writes a data tree to a temp folder. `change` edits the files map before writing.
+const tree = async (change = (files) => files) => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'irof-data-'));
+  made.push(dir);
+  for (const [name, value] of Object.entries(change(goodFiles()))) {
+    await writeFile(path.join(dir, name), typeof value === 'string' ? value : stringify(value));
+  }
+  return dir;
+};
+
+const errorsOf = async (dir) => {
+  try {
+    await loadAll(dir);
+  } catch (err) {
+    return err.errors;
+  }
+  return assert.fail('expected loadAll to fail');
+};
+
+// Changes fields of one record, or adds the record, inside a table file.
+const change = (file, slug, patch) => (files) => ({
+  ...files,
+  [file]: { ...files[file], [slug]: { ...files[file][slug], ...patch } },
+});
+
+test('loads a valid tree', async () => {
+  const data = await loadAll(await tree());
+  assert.equal(data.orgs[0].slug, 'foss-united');
+  assert.equal(data.software[0].slug, 'frappe');
+  assert.deepEqual(data.vocab, { categories: ['productivity'], orgTypes: ['non-profit'] });
+});
+
+test('fails when a key is not a valid slug', async () => {
+  const errors = await errorsOf(await tree(change('orgs.huml', 'FOSS_United', org())));
+  assert.ok(errors.some((e) => e.file === 'orgs.huml' && /FOSS_United.*slug/.test(e.message)));
+});
+
+test('fails on duplicate software in one stack', async () => {
+  const twice = { software: 'frappe', role: 'saas', status: 'evaluating' };
+  const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack: [...org().stack, twice] })));
+  assert.ok(errors.some((e) => /more than once/.test(e.message)));
+});
+
+test('fails on unknown software slug in a stack', async () => {
+  const stack = [{ software: 'nothing', role: 'saas', status: 'using' }];
+  const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack })));
+  assert.ok(errors.some((e) => /unknown software "nothing"/.test(e.message)));
+});
+
+test('fails on unknown software slug in depends_on', async () => {
+  const errors = await errorsOf(await tree(change('software.huml', 'frappe', { depends_on: ['nothing'] })));
+  assert.ok(errors.some((e) => /unknown software "nothing"/.test(e.message)));
+});
+
+test('fails when a listed org has no using entry', async () => {
+  const stack = [{ software: 'frappe', role: 'saas', status: 'evaluating' }];
+  const errors = await errorsOf(await tree(change('orgs.huml', 'foss-united', { stack })));
+  assert.ok(errors.some((e) => /at least one "using"/.test(e.message)));
+});
+
+test('fails when a category is outside the vocabulary', async () => {
+  const errors = await errorsOf(await tree(change('software.huml', 'frappe', { category: 'games' })));
+  assert.ok(errors.some((e) => /category "games"/.test(e.message)));
+});
+
+test('reports the file and record in the error', async () => {
+  const errors = await errorsOf(await tree(change('software.huml', 'frappe', { license: '' })));
+  assert.ok(errors[0] instanceof DataError);
+  assert.equal(errors[0].file, 'software.huml');
+  assert.match(errors[0].message, /^software\.huml: frappe: /);
+});
+
+test('reports a parse error with its file and line', async () => {
+  const broken = (files) => ({ ...files, 'orgs.huml': '%HUML v0.2.0\nfoss-united::\n  name: "x"\n   stage: "y"\n' });
+  const errors = await errorsOf(await tree(broken));
+  assert.match(errors[0].message, /orgs\.huml.*4/);
+});
+
+test('collects every error before failing', async () => {
+  const both = (files) => change('software.huml', 'frappe', { category: 'games' })(change('orgs.huml', 'foss-united', { stage: 'maybe' })(files));
+  const errors = await errorsOf(await tree(both));
+  assert.ok(new Set(errors.map((e) => e.file)).size >= 2);
+});
+
+test('command line exits 0 on a good tree and non-zero on a bad one', async () => {
+  const check = (dir) => run('node', ['lib/data.js', dir]);
+  await check(await tree());
+  const bad = await tree(change('software.huml', 'frappe', { category: 'games' }));
+  await assert.rejects(check(bad), (err) => err.code !== 0 && /category "games"/.test(err.stderr));
+});

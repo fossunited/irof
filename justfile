@@ -12,4 +12,8 @@ install:
 
 # Run all tests
 test:
-    node --test test/
+    node --test "test/**/*.test.js"
+
+# Check every data file and the links between them
+check-data dir="data":
+    node lib/data.js {{dir}}

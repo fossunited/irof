@@ -1,0 +1,20 @@
+%HUML v0.2.0
+categories::
+  - "os"
+  - "database"
+  - "web-server"
+  - "communication"
+  - "productivity"
+  - "devtools"
+  - "cloud"
+  - "analytics"
+  - "observability"
+  - "cms"
+  - "security"
+org_types::
+  - "company"
+  - "non-profit"
+  - "government"
+  - "education"
+  - "community"
+  - "other"

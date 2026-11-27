@@ -1,0 +1,62 @@
+{
+  "$id": "irof",
+  "$defs": {
+    "slug": { "type": "string", "pattern": "^[a-z0-9]+(-[a-z0-9]+)*$" },
+    "url": { "type": "string", "pattern": "^https?://\\S+$" },
+    "date": { "type": "string", "pattern": "^\\d{4}-\\d{2}-\\d{2}$" },
+    "text": { "type": "string", "minLength": 1 },
+    "extra": { "type": "object" },
+
+    "adoption": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["software", "role", "status"],
+      "properties": {
+        "software": { "$ref": "#/$defs/slug" },
+        "role": { "enum": ["self-hosted", "saas", "embedded", "contributor"] },
+        "status": { "enum": ["using", "evaluating", "retired"] },
+        "evidence_url": { "$ref": "#/$defs/url" },
+        "since": { "$ref": "#/$defs/text" },
+        "note": { "$ref": "#/$defs/text" }
+      }
+    },
+
+    "org": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "type", "state", "website", "description", "stage", "stack", "updated"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "type": { "enum": ["company", "non-profit", "government", "education", "community", "other"] },
+        "state": { "$ref": "#/$defs/text" },
+        "city": { "$ref": "#/$defs/text" },
+        "website": { "$ref": "#/$defs/url" },
+        "description": { "type": "string", "minLength": 1, "maxLength": 280 },
+        "stage": { "enum": ["pending", "listed"] },
+        "evidence_url": { "$ref": "#/$defs/url" },
+        "updated": { "$ref": "#/$defs/date" },
+        "stack": { "type": "array", "items": { "$ref": "#/$defs/adoption" } },
+        "extra": { "$ref": "#/$defs/extra" }
+      },
+      "if": { "properties": { "stage": { "const": "listed" } } },
+      "then": { "required": ["evidence_url"] }
+    },
+
+    "software": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "website", "license", "category", "description"],
+      "properties": {
+        "name": { "$ref": "#/$defs/text" },
+        "website": { "$ref": "#/$defs/url" },
+        "repo": { "$ref": "#/$defs/url" },
+        "license": { "$ref": "#/$defs/text" },
+        "category": { "$ref": "#/$defs/slug" },
+        "description": { "$ref": "#/$defs/text" },
+        "depends_on": { "type": "array", "items": { "$ref": "#/$defs/slug" } },
+        "alternatives_to": { "type": "array", "items": { "$ref": "#/$defs/text" } },
+        "extra": { "$ref": "#/$defs/extra" }
+      }
+    }
+  }
+}
